@@ -7,6 +7,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Dependencies
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GTKMM REQUIRED IMPORTED_TARGET gtkmm-4.0)
+# Dependencies
 find_package(OpenMP REQUIRED)
 
 # If using nlohmann_json from vcpkg or system
@@ -18,6 +21,19 @@ add_library(lab5_logic
 )
 target_include_directories( lab5_logic PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+# GTKmm Application
+add_executable(lab5_app
+    src/gui/main.cpp
+    src/gui/Canvas.cpp
+    src/gui/AppWindow.cpp
+)
+
+target_link_libraries(lab5_app
+    PRIVATE
+    lab5_logic
+    PkgConfig::GTKMM
 )
 
 # Compiler flags for safety and optimization
