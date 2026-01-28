@@ -19,6 +19,9 @@ find_package(nlohmann_json REQUIRED)
 add_library(lab5_logic
   src/core/GeometryUtils.cpp
 )
+target_link_libraries(lab5_logic PUBLIC
+    OpenMP::OpenMP_CXX
+)
 target_include_directories( lab5_logic PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
