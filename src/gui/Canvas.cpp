@@ -12,9 +12,9 @@ void
 Canvas::set_data (const Core::SetA &a, const Core::SetB &b,
                   const Core::Geometry::SeparatingLine &line)
 {
-  m_set_a = a;
-  m_set_b = b;
-  m_line = line;
+  m_set_a_ = a;
+  m_set_b_ = b;
+  m_line_ = line;
   queue_draw ();
 }
 
@@ -36,7 +36,7 @@ Canvas::on_draw (const Cairo::RefPtr<Cairo::Context> &cr,
   auto mapX = [&] (double x) { return offsetX + x * scaleX; };
   auto mapY = [&] (double y) { return offsetY - y * scaleY; };
 
-  auto draw_optimized = [&] (const std::vector<Core::Point> &points, double r,
+  auto drawOptimized = [&] (const std::vector<Core::Point> &points, double r,
                              double g, double b) {
     cr->set_source_rgb (r, g, b);
 
@@ -56,20 +56,20 @@ Canvas::on_draw (const Cairo::RefPtr<Cairo::Context> &cr,
       }
   };
 
-  draw_optimized (m_set_a.value, 0.2, 0.2, 0.8); // Blue
-  draw_optimized (m_set_b.value, 0.8, 0.2, 0.2); // Red
+  drawOptimized (m_set_a_.value, 0.2, 0.2, 0.8); // Blue
+  drawOptimized (m_set_b_.value, 0.8, 0.2, 0.2); // Red
 
   // 4. Draw Line if valid
-  if (m_line.valid)
+  if (m_line_.valid)
     {
       cr->set_source_rgb (0.0, 0.6, 0.0); // Green
       cr->set_line_width (2.0);
 
       // Ax + By + C = 0  =>  y = (-C - Ax) / B
       double x1 = -100;
-      double y1 = (-m_line.c - m_line.a * x1) / m_line.b;
+      double y1 = (-m_line_.c - m_line_.a * x1) / m_line_.b;
       double x2 = 100;
-      double y2 = (-m_line.c - m_line.a * x2) / m_line.b;
+      double y2 = (-m_line_.c - m_line_.a * x2) / m_line_.b;
 
       cr->move_to (mapX (x1), mapY (y1));
       cr->line_to (mapX (x2), mapY (y2));

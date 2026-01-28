@@ -17,28 +17,28 @@ public:
   AppWindow ();
 
 private:
-  void on_generate ();
-  void on_save ();
-  void on_load ();
-  void on_solve ();
+  void on_generate ();  //NOLINT
+  void on_save ();  //NOLINT
+  void on_load ();  //NOLINT
+  void on_solve (); //NOLINT
 
-  Gtk::Button m_btn_generate;
-  Gtk::Button m_btn_save;
-  Gtk::Button m_btn_load;
-  Gtk::Button m_btn_solve;
+  Gtk::Button m_btn_generate_;
+  Gtk::Button m_btn_save_;
+  Gtk::Button m_btn_load_;
+  Gtk::Button m_btn_solve_;
 
-  Gtk::CheckButton m_chk_parallel;
+  Gtk::CheckButton m_chk_parallel_;
 
-  Gtk::SpinButton m_spin_size;
-  Gtk::SpinButton m_spin_offset;
-  Gtk::SpinButton m_spin_spread;
+  Gtk::SpinButton m_spin_size_;
+  Gtk::SpinButton m_spin_offset_;
+  Gtk::SpinButton m_spin_spread_;
 
-  Gtk::Label m_lbl_status;
+  Gtk::Label m_lbl_status_;
   Gtk::Box main_box_{ Gtk::Orientation::VERTICAL };
   Gtk::Box controls_box_{ Gtk::Orientation::HORIZONTAL };
 
-  Canvas *m_canvas; // Managed by Gtk container
-  Core::ProblemData m_data;
+  Canvas *m_canvas_; // Managed by Gtk container
+  Core::ProblemData m_data_;
 };
 
 #endif

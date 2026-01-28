@@ -22,12 +22,12 @@ public:
                  const Core::Geometry::SeparatingLine &line);
 
 private:
-  void on_draw (const Cairo::RefPtr<Cairo::Context> &cr, int width,
+  void on_draw (const Cairo::RefPtr<Cairo::Context> &cr, int width, //NOLINT
                 int height);
 
-  Core::SetA m_set_a;
-  Core::SetB m_set_b;
-  Core::Geometry::SeparatingLine m_line = { false, 0, 0, 0 };
+  Core::SetA m_set_a_;
+  Core::SetB m_set_b_;
+  Core::Geometry::SeparatingLine m_line_ = { .valid=false, .a=0, .b=0, .c=0 };
 };
 
 #endif

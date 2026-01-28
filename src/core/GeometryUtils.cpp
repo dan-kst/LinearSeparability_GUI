@@ -1,9 +1,10 @@
 #include "core/GeometryUtils.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
-#include <execution>
-#include <iostream>
-#include <omp.h>
+#include <mutex>
+#include <thread>
+#include <vector>
 
 namespace Core::Geometry
 {
@@ -68,67 +69,79 @@ areHullsSeparable (const std::vector<Point> &hullA,
                    const std::vector<Point> &hullB, SeparatingLine &out_line)
     -> bool
 {
-  // Projects a polygon onto a normal axis and finds min/max bounds
-  auto getProjection = [] (const std::vector<Point> &poly, const Point &axis) {
-    double min_v = std::numeric_limits<double>::max ();
-    double max_v = std::numeric_limits<double>::lowest ();
-    for (const auto &p : poly)
-      {
-        const double dot = p.x * axis.x + p.y * axis.y;
-        if (dot < min_v)
-          min_v = dot;
-        if (dot > max_v)
-          max_v = dot;
-      }
-    return std::make_pair (min_v, max_v);
-  };
+  std::atomic<bool> found{ false };
+  std::mutex resultMutex;
+  SeparatingLine localLine{ .valid = false, .a = 0, .b = 0, .c = 0 };
 
-  // Checks the edges of a polygon to find a separating axis
-  auto checkAxes = [&] (const std::vector<Point> &poly) -> bool {
-    bool found = false;
-    SeparatingLine local_line{ .valid = false, .a = 0, .b = 0, .c = 0 };
-
-#pragma omp parallel for shared(found, local_line)
-    for (size_t i = 0; i < poly.size (); ++i)
-      {
-        if (found)
-          continue;
-
-        const Point p1 = poly[i];
-        const Point p2 = poly[(i + 1) % poly.size ()];
-
-        // The potential separating axis is the normal to the edge
-        const Point normal = { .x = -(p2.y - p1.y), .y = p2.x - p1.x };
-
-        auto [min_a, max_a] = getProjection (hullA, normal);
-        auto [min_b, max_b] = getProjection (hullB, normal);
-
-        // A gap exists if the projections do not overlap
-        if (max_a < min_b || max_b < min_a)
-          {
-#pragma omp critical
+  auto getProjection
+      = [] (const std::vector<Point> &poly, const Point &axis) {
+          double minV = std::numeric_limits<double>::max ();
+          double maxV = std::numeric_limits<double>::lowest ();
+          for (const auto &p : poly)
             {
-              if (!found)
+              const double dot = p.x * axis.x + p.y * axis.y;
+              minV = std::min (minV, dot);
+              maxV = std::max (maxV, dot);
+            }
+          return std::make_pair (minV, maxV);
+        };
+
+  auto worker
+      = [&] (const std::vector<Point> &poly, size_t start, size_t end) {
+          for (size_t i = start;
+               i < end && !found.load (std::memory_order_relaxed); ++i)
+            {
+              const Point p1 = poly[i];
+              const Point p2 = poly[(i + 1) % poly.size ()];
+              const Point normal = { .x = -(p2.y - p1.y), .y = p2.x - p1.x };
+
+              auto [min_a, max_a] = getProjection (hullA, normal);
+              auto [min_b, max_b] = getProjection (hullB, normal);
+
+              if (max_a < min_b || max_b < min_a)
                 {
-                  found = true;
-                  local_line.valid = true;
-                  local_line.a = normal.x;
-                  local_line.b = normal.y;
-                  // C is the negative average of the boundary dots
-                  local_line.c
-                      = -((max_a < min_b) ? (max_a + min_b) : (max_b + min_a))
-                        / 2.0;
+                  std::lock_guard<std::mutex> lock (resultMutex);
+                  if (!found)
+                    {
+                      found = true;
+                      localLine = { .valid = true,
+                                     .a = normal.x,
+                                     .b = normal.y,
+                                     .c = -((max_a < min_b) ? (max_a + min_b)
+                                                            : (max_b + min_a))
+                                          / 2.0 };
+                    }
                 }
             }
+        };
+
+  auto parallelCheck = [&] (const std::vector<Point> &poly) {
+    size_t numThreads = std::thread::hardware_concurrency ();
+    if (poly.size () < numThreads * 2)
+      { // Heuristic for small polygons
+        worker (poly, 0, poly.size ());
+      }
+    else
+      {
+        std::vector<std::jthread> threads;
+        size_t chunkSize = poly.size () / numThreads;
+        for (unsigned int i = 0; i < numThreads; ++i)
+          {
+            size_t start = i * chunkSize;
+            size_t end
+                = (i == numThreads - 1) ? poly.size () : start + chunkSize;
+            threads.emplace_back (worker, std::ref (poly), start, end);
           }
       }
-
-    if (found)
-      out_line = local_line;
-    return found;
   };
 
-  return checkAxes (hullA) || checkAxes (hullB);
+  parallelCheck (hullA);
+  if (!found)
+    parallelCheck (hullB);
+
+  if (found)
+    out_line = localLine;
+  return found;
 }
 
 [[nodiscard]] auto
@@ -160,31 +173,14 @@ solveParallel (const std::vector<Point> &set_a,
     return { .valid = false, .a = 0, .b = 0, .c = 0 };
 
   std::vector<Point> hullA, hullB;
-
-// Use OpenMP Sections to compute Hulls in parallel
-// This assumes getting the hull is expensive (large N)
-#pragma omp parallel sections
   {
-#pragma omp section
-    {
-      hullA = getConvexHull (set_a);
-    }
-#pragma omp section
-    {
-      hullB = getConvexHull (set_b);
-    }
-  }
-
-  // SAT check is fast relative to Hull usually, but could be parallelized
-  // by checking edges in parallel loops if needed.
-  // For this lab, the Hull calculation is the O(N log N) part we want to speed
-  // up.
+    std::jthread t1 ([&] { hullA = getConvexHull (set_a); });
+    std::jthread t2 ([&] { hullB = getConvexHull (set_b); });
+  } // Both threads joined here
 
   SeparatingLine line;
   if (areHullsSeparable (hullA, hullB, line))
-    {
-      return line;
-    }
+    return line;
 
   return { .valid = false, .a = 0, .b = 0, .c = 0 };
 }

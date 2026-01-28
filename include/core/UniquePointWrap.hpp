@@ -20,13 +20,13 @@ template <typename T, typename TAG> struct UniqueTypeWrap
   operator const T & () const { return value; }
   operator T & () { return value; }
 
-  T *
-  operator->()
+  [[nodiscard]] auto
+  operator->() -> T *
   {
     return &value;
   }
-  const T *
-  operator->() const
+  [[nodiscard]] auto
+  operator->() const -> const T *
   {
     return &value;
   }
@@ -35,14 +35,14 @@ template <typename T, typename TAG> struct UniqueTypeWrap
 // JSON Serialization Glue
 template <typename T, typename TAG>
 void
-to_json (nlohmann::json &j, const UniqueTypeWrap<T, TAG> &p)
+to_json (nlohmann::json &j, const UniqueTypeWrap<T, TAG> &p) //NOLINT
 {
   j = p.value;
 }
 
 template <typename T, typename TAG>
 void
-from_json (const nlohmann::json &j, UniqueTypeWrap<T, TAG> &p)
+from_json (const nlohmann::json &j, UniqueTypeWrap<T, TAG> &p) //NOLINT
 {
   p.value = j.get<T> ();
 }

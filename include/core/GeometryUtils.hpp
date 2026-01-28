@@ -15,14 +15,14 @@ struct SeparatingLine
 /**
  * @brief Solves using single thread.
  */
-SeparatingLine solveSequential (const std::vector<Point> &set_a,
-                                const std::vector<Point> &set_b);
+[[nodiscard]] auto solveSequential (const std::vector<Point> &set_a,
+                                const std::vector<Point> &set_b) -> SeparatingLine;
 
 /**
- * @brief Solves using OpenMP parallelization.
+ * @brief Solves using std::threads parallelization.
  */
-SeparatingLine solveParallel (const std::vector<Point> &set_a,
-                              const std::vector<Point> &set_b);
+[[nodiscard]] auto solveParallel (const std::vector<Point> &set_a,
+                              const std::vector<Point> &set_b) -> SeparatingLine;
 
 }
 
