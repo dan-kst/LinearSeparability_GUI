@@ -1,11 +1,15 @@
 #include "gui/AppWindow.hpp"
 #include <fstream>
 #include <glibmm/main.h>
+#include <gtkmm/adjustment.h>
 #include <gtkmm/filechooserdialog.h>
 #include <iostream>
 #include <random>
 
 AppWindow::AppWindow ()
+    : m_spin_size (Gtk::Adjustment::create (1000, 10, 50000000, 1000, 10000)),
+      m_spin_offset (Gtk::Adjustment::create (100, 0, 300, 5, 20)),
+      m_spin_spread (Gtk::Adjustment::create (50, 1, 200, 5, 20))
 {
   set_title ("Lab 5: Linear Separability (OpenMP)");
   set_default_size (800, 600);
@@ -17,6 +21,13 @@ AppWindow::AppWindow ()
   controls_box_.set_margin (10);
   controls_box_.set_spacing (10);
   main_box_.append (controls_box_);
+
+  controls_box_.append (m_spin_size);
+  m_spin_size.set_tooltip_text ("Size");
+  controls_box_.append (m_spin_offset);
+  m_spin_offset.set_tooltip_text ("Offset");
+  controls_box_.append (m_spin_spread);
+  m_spin_spread.set_tooltip_text ("Spread");
 
   // Buttons
   m_btn_generate.set_label ("Generate Random");
@@ -60,19 +71,23 @@ AppWindow::AppWindow ()
 void
 AppWindow::on_generate ()
 {
-  const int sizeN = 50'000'000;
+  const int sizeN = m_spin_size.get_value_as_int ();
+  const double offset = m_spin_offset.get_value ();
+  const double spread = m_spin_spread.get_value ();
 
   std::random_device rd;
   std::mt19937 gen (rd ());
-  std::uniform_real_distribution<> dis (-90.0, 90.0);
+  std::uniform_real_distribution<> dis (-spread, spread);
 
   m_data.set_a->clear ();
+  m_data.set_a->reserve (sizeN);
   m_data.set_b->clear ();
+  m_data.set_b->reserve (sizeN);
 
   for (int i = 0; i < sizeN; ++i)
-    m_data.set_a->push_back ({ dis (gen) - 50, dis (gen) - 50 });
+    m_data.set_a->push_back ({ dis (gen) - offset, dis (gen) - offset });
   for (int i = 0; i < sizeN; ++i)
-    m_data.set_b->push_back ({ dis (gen) + 50, dis (gen) + 50 });
+    m_data.set_b->push_back ({ dis (gen) + offset, dis (gen) + offset });
 
   m_canvas->set_data (m_data.set_a, m_data.set_b,
                       { .valid = false, .a = 0, .b = 0, .c = 0 });
@@ -122,7 +137,7 @@ AppWindow::on_load ()
 void
 AppWindow::on_solve ()
 {
-  m_lbl_status.set_label ("Calculating via OpenMP... (UI Frozen)");
+  m_lbl_status.set_label ("Calculating...");
 
   // Force UI refresh before the freeze
   while (Glib::MainContext::get_default ()->iteration (false))
