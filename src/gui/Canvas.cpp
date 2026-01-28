@@ -56,8 +56,8 @@ Canvas::on_draw (const Cairo::RefPtr<Cairo::Context> &cr,
       }
   };
 
-  draw_optimized(m_set_a.value, 0.2, 0.2, 0.8); // Blue
-  draw_optimized(m_set_b.value, 0.8, 0.2, 0.2); // Red
+  draw_optimized (m_set_a.value, 0.2, 0.2, 0.8); // Blue
+  draw_optimized (m_set_b.value, 0.8, 0.2, 0.2); // Red
 
   // 4. Draw Line if valid
   if (m_line.valid)

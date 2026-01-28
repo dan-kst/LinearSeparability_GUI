@@ -68,61 +68,67 @@ areHullsSeparable (const std::vector<Point> &hullA,
                    const std::vector<Point> &hullB, SeparatingLine &out_line)
     -> bool
 {
-  // Helper to project polygon onto an axis
+  // Projects a polygon onto a normal axis and finds min/max bounds
   auto getProjection = [] (const std::vector<Point> &poly, const Point &axis) {
-    double min = std::numeric_limits<double>::max ();
-    double max = std::numeric_limits<double>::lowest ();
+    double min_v = std::numeric_limits<double>::max ();
+    double max_v = std::numeric_limits<double>::lowest ();
     for (const auto &p : poly)
       {
-        double dot = p.x * axis.x + p.y * axis.y;
-        if (dot < min)
-          min = dot;
-        if (dot > max)
-          max = dot;
+        const double dot = p.x * axis.x + p.y * axis.y;
+        if (dot < min_v)
+          min_v = dot;
+        if (dot > max_v)
+          max_v = dot;
       }
-    return std::make_pair (min, max);
+    return std::make_pair (min_v, max_v);
   };
 
+  // Checks the edges of a polygon to find a separating axis
   auto checkAxes = [&] (const std::vector<Point> &poly) -> bool {
+    bool found = false;
+    SeparatingLine local_line{ .valid = false, .a = 0, .b = 0, .c = 0 };
+
+#pragma omp parallel for shared(found, local_line)
     for (size_t i = 0; i < poly.size (); ++i)
       {
-        Point p1 = poly[i];
-        Point p2 = poly[(i + 1) % poly.size ()];
+        if (found)
+          continue;
 
-        // Normal to the edge
-        Point normal = { .x = -(p2.y - p1.y), .y = p2.x - p1.x };
+        const Point p1 = poly[i];
+        const Point p2 = poly[(i + 1) % poly.size ()];
+
+        // The potential separating axis is the normal to the edge
+        const Point normal = { .x = -(p2.y - p1.y), .y = p2.x - p1.x };
 
         auto [min_a, max_a] = getProjection (hullA, normal);
         auto [min_b, max_b] = getProjection (hullB, normal);
 
-        // Check for gap
+        // A gap exists if the projections do not overlap
         if (max_a < min_b || max_b < min_a)
           {
-            // Construct the line Ax + By + C = 0
-            out_line.valid = true;
-            out_line.a = normal.x;
-            out_line.b = normal.y;
-
-            // C is determined by the midpoint of the gap
-            double midGap;
-            if (max_a < min_b)
-              midGap = (max_a + min_b) / 2.0;
-            else
-              midGap = (max_b + min_a) / 2.0;
-
-            out_line.c = -midGap;
-            return true;
+#pragma omp critical
+            {
+              if (!found)
+                {
+                  found = true;
+                  local_line.valid = true;
+                  local_line.a = normal.x;
+                  local_line.b = normal.y;
+                  // C is the negative average of the boundary dots
+                  local_line.c
+                      = -((max_a < min_b) ? (max_a + min_b) : (max_b + min_a))
+                        / 2.0;
+                }
+            }
           }
       }
-    return false;
+
+    if (found)
+      out_line = local_line;
+    return found;
   };
 
-  if (checkAxes (hullA))
-    return true;
-  if (checkAxes (hullB))
-    return true;
-
-  return false;
+  return checkAxes (hullA) || checkAxes (hullB);
 }
 
 [[nodiscard]] auto
